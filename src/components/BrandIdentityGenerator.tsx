@@ -12,6 +12,13 @@ import {
 } from '../utils/colorUtils';
 import { loadGoogleFont } from '../utils/fontLoader';
 import { BrandAssetGenerator } from './BrandAssetGenerator';
+import { LogoVariationStudio } from './LogoVariationStudio';
+import {
+  getOfficialCoreBrandConfigs,
+  LogoStyleConfig,
+  STARTER_LOGO_VARIATIONS,
+} from '../utils/logoVariations';
+import { exportBrandBiblePdf } from '../utils/generateBrandBiblePdf';
 import {
   Sparkles,
   Share2,
@@ -40,6 +47,8 @@ import {
   Info,
   Smartphone,
   Monitor,
+  FileDown,
+  Loader2,
 } from 'lucide-react';
 
 export interface BrandColorSwatch {
@@ -166,6 +175,49 @@ export const SOCIAL_SPECS: Record<'facebook' | 'twitter' | 'instagram', SocialMo
   },
 };
 
+export interface BrandVoiceProfile {
+  descriptors: string[];
+  toneGuide: {
+    overview: string;
+    doList: string[];
+    dontList: string[];
+    customerExample: string;
+  };
+  taglines: string[];
+}
+
+export const DEFAULT_MISSION_STATEMENT =
+  'To empower talented professionals in Dominica and the Caribbean with transparent access to sustainable careers, remote global opportunities, and equitable employer partnerships.';
+
+export const DEFAULT_BRAND_VOICE: BrandVoiceProfile = {
+  descriptors: [
+    'Grounded & Regenerative — Speaks with authentic optimism about long-term economic and environmental resilience.',
+    'Warmly Authoritative — Combines deep regional insight with practical, jargon-free clarity for candidates and employers.',
+    'Transparent & Empowering — Communicates expectations, salary benchmarks, and next steps openly without gatekeeping.',
+  ],
+  toneGuide: {
+    overview:
+      'Every customer message balances warmth with precision: direct enough for busy hiring managers, encouraging enough for first-time applicants, and always transparent about requirements and timelines.',
+    doList: [
+      'Lead with the clearest answer first, followed by practical next steps.',
+      'Use inclusive, encouraging language that respects every applicant’s effort.',
+      'Reference real figures, eligibility criteria, and expectations clearly.',
+    ],
+    dontList: [
+      'Avoid vague corporate jargon ("synergy", "rockstar") or condescending gatekeeping.',
+      'Never leave frustrated customer inquiries without an explicit next step.',
+      'Avoid exaggerated claims that obscure real compensation or visa rules.',
+    ],
+    customerExample:
+      '"Thank you for reaching out! Your application has been received by our hiring coordinator. You can expect an update within three business days, and feel free to reply here anytime with questions."',
+  },
+  taglines: [
+    'Connecting Dominica to Sustainable Career Opportunities',
+    'Rooted in Purpose. Built for Meaningful Work.',
+    'Where Regional Talent Meets Transparent Opportunity',
+  ],
+};
+
 interface BrandIdentityGeneratorProps {
   onClose?: () => void;
   isOpenAsModal?: boolean;
@@ -174,6 +226,8 @@ interface BrandIdentityGeneratorProps {
   onOpenAdminLogin?: () => void;
 }
 
+export const LOGO_VARIATIONS_STORAGE_KEY = 'nic_brand_logo_variations_v1';
+
 export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
   onClose,
   isOpenAsModal = false,
@@ -181,10 +235,33 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
   adminToken,
   onOpenAdminLogin,
 }) => {
-  const [activeTab, setActiveTab] = useState<'all' | 'facebook' | 'twitter' | 'instagram' | 'palette' | 'typography' | 'ai_assets'>('all');
+  const [activeTab, setActiveTab] = useState<
+    'all' | 'logos' | 'facebook' | 'twitter' | 'instagram' | 'palette' | 'typography' | 'voice' | 'ai_assets'
+  >('all');
   const [selectedFontPairing, setSelectedFontPairing] = useState<FontPairingPreset>(FONT_PAIRING_PRESETS[0]);
   const [brandSlogan, setBrandSlogan] = useState('Connecting Dominica to Sustainable Career Opportunities');
   const [brandSubtitle, setBrandSubtitle] = useState('Geothermal Energy · Eco-Tourism · Tech & Remote WIN · NEP Apprenticeships');
+  const [missionStatement, setMissionStatement] = useState(DEFAULT_MISSION_STATEMENT);
+  const [brandVoice, setBrandVoice] = useState<BrandVoiceProfile>(DEFAULT_BRAND_VOICE);
+  const [isAnalyzingVoice, setIsAnalyzingVoice] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [logoVariations, setLogoVariations] = useState<LogoStyleConfig[]>(() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(LOGO_VARIATIONS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      }
+    } catch {
+      // ignore localStorage issues
+    }
+    return STARTER_LOGO_VARIATIONS;
+  });
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfExportSuccess, setPdfExportSuccess] = useState<string | null>(null);
+  const [pdfExportError, setPdfExportError] = useState<string | null>(null);
   const [showSafeZones, setShowSafeZones] = useState(true);
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -192,13 +269,25 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
   const [previewTheme, setPreviewTheme] = useState<'dark' | 'light'>('dark');
   const copyHexTimerRef = useRef<number | null>(null);
   const copyLinkTimerRef = useRef<number | null>(null);
+  const pdfToastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (copyHexTimerRef.current) window.clearTimeout(copyHexTimerRef.current);
       if (copyLinkTimerRef.current) window.clearTimeout(copyLinkTimerRef.current);
+      if (pdfToastTimerRef.current) window.clearTimeout(pdfToastTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(LOGO_VARIATIONS_STORAGE_KEY, JSON.stringify(logoVariations));
+      }
+    } catch {
+      // ignore storage quota
+    }
+  }, [logoVariations]);
 
   // Load selected fonts dynamically via Google Fonts loader
   React.useEffect(() => {
@@ -248,6 +337,81 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
     }
   };
 
+  const handleAnalyzeBrandVoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVoiceError(null);
+    const trimmed = missionStatement.trim();
+    if (trimmed.length < 10) {
+      setVoiceError('Please enter a mission statement of at least 10 characters.');
+      return;
+    }
+
+    setIsAnalyzingVoice(true);
+    try {
+      const res = await fetch('/api/brand/analyze-voice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          missionStatement: trimmed,
+          brandName: 'Nature Island Careers',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Unable to analyze mission statement.');
+      }
+      if (Array.isArray(data.descriptors) && data.toneGuide && Array.isArray(data.taglines)) {
+        setBrandVoice({
+          descriptors: data.descriptors.slice(0, 3),
+          toneGuide: data.toneGuide,
+          taglines: data.taglines.slice(0, 3),
+        });
+      }
+    } catch (err: any) {
+      setVoiceError(err?.message || 'Unable to analyze mission statement right now.');
+    } finally {
+      setIsAnalyzingVoice(false);
+    }
+  };
+
+  const handleAddLogoVariation = (variation: LogoStyleConfig) => {
+    setLogoVariations((prev) => [variation, ...prev.filter((v) => v.id !== variation.id)].slice(0, 12));
+  };
+
+  const handleRemoveLogoVariation = (id: string) => {
+    setLogoVariations((prev) => prev.filter((v) => v.id !== id));
+  };
+
+  const handleExportBrandBiblePdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    setPdfExportError(null);
+    setPdfExportSuccess(null);
+
+    try {
+      const fileName = await exportBrandBiblePdf({
+        brandName: 'Nature Island Careers',
+        brandSlogan,
+        brandSubtitle,
+        missionStatement,
+        palette: OFFICIAL_BRAND_PALETTE,
+        selectedFontPairing,
+        allFontPairings: FONT_PAIRING_PRESETS,
+        brandVoice,
+        coreLogos: getOfficialCoreBrandConfigs(),
+        customVariations: logoVariations,
+        socialSpecs: Object.values(SOCIAL_SPECS),
+      });
+      setPdfExportSuccess(`Exported ${fileName}`);
+      if (pdfToastTimerRef.current) window.clearTimeout(pdfToastTimerRef.current);
+      pdfToastTimerRef.current = window.setTimeout(() => setPdfExportSuccess(null), 4000);
+    } catch (err: any) {
+      setPdfExportError(err?.message || 'Unable to export Brand Bible PDF.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
   return (
     <div
       data-testid="brand-identity-generator-root"
@@ -276,12 +440,12 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               data-testid="safe-zone-toggle"
               onClick={() => setShowSafeZones(!showSafeZones)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 showSafeZones
                   ? 'bg-amber-100 text-amber-950 border-amber-300 shadow-2xs'
                   : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
@@ -295,11 +459,27 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
             <button
               type="button"
               onClick={handleCopyShareLink}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 flex items-center gap-1.5 shadow-2xs"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 flex items-center gap-1.5 shadow-2xs whitespace-nowrap shrink-0"
               title="Copy shareable link"
             >
               {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5 text-stone-500" />}
               <span>{copiedLink ? 'Copied Link!' : 'Share Kit'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="export-brand-bible-pdf-btn"
+              disabled={isExportingPdf}
+              onClick={handleExportBrandBiblePdf}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 text-white flex items-center gap-1.5 shadow-xs whitespace-nowrap shrink-0"
+              title="Export complete Brand Bible PDF including logo assets, color palettes with hex codes, and font pairings"
+            >
+              {isExportingPdf ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <FileDown className="w-3.5 h-3.5" />
+              )}
+              <span>{isExportingPdf ? 'Exporting PDF...' : 'Export Brand Bible PDF'}</span>
             </button>
 
             {onClose && (
@@ -321,7 +501,7 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
             type="button"
             data-testid="tab-all-mockups"
             onClick={() => setActiveTab('all')}
-            className={`px-3.5 py-1.5 rounded-lg whitespace-nowrap transition-colors cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'all'
                 ? 'bg-emerald-800 text-white shadow-xs'
                 : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
@@ -329,6 +509,20 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
           >
             <Layout className="w-3.5 h-3.5" />
             <span>All Mockups Overview</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="tab-logos-variations"
+            onClick={() => setActiveTab('logos')}
+            className={`px-3.5 py-1.5 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'logos'
+                ? 'bg-emerald-800 text-white shadow-xs'
+                : 'text-stone-600 hover:text-emerald-800 hover:bg-stone-100'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Logos &amp; Variations</span>
           </button>
 
           <button
@@ -400,6 +594,20 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
 
           <button
             type="button"
+            data-testid="tab-brand-voice"
+            onClick={() => setActiveTab('voice')}
+            className={`px-3.5 py-1.5 rounded-lg whitespace-nowrap transition-colors cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'voice'
+                ? 'bg-emerald-700 text-white shadow-xs'
+                : 'text-stone-600 hover:text-emerald-800 hover:bg-stone-100'
+            }`}
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>Brand Voice</span>
+          </button>
+
+          <button
+            type="button"
             data-testid="tab-ai-brand-assets"
             onClick={() => setActiveTab('ai_assets')}
             className={`px-3.5 py-1.5 rounded-lg whitespace-nowrap transition-colors cursor-pointer flex items-center gap-1.5 ${
@@ -416,7 +624,32 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
 
       {/* Main Content Viewport */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-8">
-        
+        {pdfExportSuccess && (
+          <div
+            data-testid="brand-bible-pdf-success"
+            role="status"
+            className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl text-xs font-semibold flex items-center justify-between"
+          >
+            <span>{pdfExportSuccess}</span>
+            <button
+              type="button"
+              onClick={() => setPdfExportSuccess(null)}
+              className="text-emerald-700 hover:text-emerald-950 font-bold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {pdfExportError && (
+          <div
+            role="alert"
+            className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold"
+          >
+            {pdfExportError}
+          </div>
+        )}
+
         {/* AI BRAND ASSET GENERATOR (ADMIN-ONLY STUDIO) */}
         {activeTab === 'ai_assets' && (
           <BrandAssetGenerator
@@ -494,6 +727,17 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
             </div>
           </div>
         </section>
+        )}
+
+        {/* SECTION 0: PRIMARY LOGOS, SECONDARY MARKS & STYLISTIC VARIATIONS */}
+        {(activeTab === 'all' || activeTab === 'logos') && (
+          <LogoVariationStudio
+            variations={logoVariations}
+            onAddVariation={handleAddLogoVariation}
+            onRemoveVariation={handleRemoveLogoVariation}
+            onExportBrandBiblePdf={handleExportBrandBiblePdf}
+            isExportingPdf={isExportingPdf}
+          />
         )}
 
         {/* SECTION 1: FACEBOOK COVER PHOTO MOCKUP */}
@@ -1339,6 +1583,157 @@ export const BrandIdentityGenerator: React.FC<BrandIdentityGeneratorProps> = ({
 
             </div>
 
+          </section>
+        )}
+
+        {/* SECTION 6: BRAND VOICE, PERSONALITY DESCRIPTORS & TAGLINES */}
+        {(activeTab === 'all' || activeTab === 'voice') && (
+          <section
+            data-testid="brand-voice-section"
+            className="bg-white rounded-2xl border border-stone-200/90 p-5 sm:p-6 shadow-xs space-y-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 pb-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 font-display flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-emerald-700" />
+                  Brand Voice
+                </h3>
+                <p className="text-xs text-stone-500">
+                  Analyze your mission statement to generate three core personality descriptors, a customer tone-of-voice guide, and three slogan/tagline options
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleAnalyzeBrandVoice} className="space-y-3">
+              <label
+                htmlFor="brand-voice-mission-input"
+                className="block text-xs font-bold text-slate-800"
+              >
+                Mission Statement
+              </label>
+              <textarea
+                id="brand-voice-mission-input"
+                data-testid="brand-voice-mission-input"
+                rows={3}
+                value={missionStatement}
+                onChange={(e) => setMissionStatement(e.target.value)}
+                placeholder="Describe your organization's mission, values, and who you serve..."
+                className="w-full px-3.5 py-2.5 text-sm bg-stone-50 border border-stone-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+              {voiceError && (
+                <div role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                  {voiceError}
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  data-testid="brand-voice-generate-btn"
+                  disabled={isAnalyzingVoice}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-800 hover:bg-emerald-900 text-white shadow-xs disabled:opacity-60 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>
+                    {isAnalyzingVoice ? 'Analyzing Mission...' : 'Analyze Mission & Generate Brand Voice'}
+                  </span>
+                </button>
+              </div>
+            </form>
+
+            {/* 1. Three Core Personality Descriptors */}
+            <div className="space-y-2.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                Three Core Personality Descriptors
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {brandVoice.descriptors.slice(0, 3).map((descriptor, idx) => (
+                  <div
+                    key={idx}
+                    data-testid={`brand-voice-descriptor-${idx}`}
+                    className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-slate-800 leading-relaxed"
+                  >
+                    <span className="font-mono text-[10px] font-bold text-emerald-700 block mb-1">
+                      0{idx + 1} · PERSONALITY TRAIT
+                    </span>
+                    <span className="font-medium">{descriptor}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. Customer Interaction Tone-of-Voice Guide */}
+            <div
+              data-testid="brand-voice-tone-guide"
+              className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-4"
+            >
+              <div>
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                  Tone-of-Voice Guide for Customer Interactions
+                </h4>
+                <p className="mt-1 text-xs text-slate-700 leading-relaxed">
+                  {brandVoice.toneGuide.overview}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="bg-white rounded-lg border border-emerald-200 p-3 space-y-1.5">
+                  <div className="font-bold text-emerald-800">Do in Customer Conversations</div>
+                  <ul className="list-disc pl-4 space-y-1 text-slate-700">
+                    {brandVoice.toneGuide.doList.map((item, i) => (
+                      <li key={i}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="bg-white rounded-lg border border-rose-200 p-3 space-y-1.5">
+                  <div className="font-bold text-rose-800">Avoid in Customer Conversations</div>
+                  <ul className="list-disc pl-4 space-y-1 text-slate-700">
+                    {brandVoice.toneGuide.dontList.map((item, i) => (
+                      <li key={i}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-white border border-stone-200 text-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-1">
+                  Sample Customer Support / Applicant Reply
+                </span>
+                <p className="italic text-slate-800">{brandVoice.toneGuide.customerExample}</p>
+              </div>
+            </div>
+
+            {/* 3. Three Distinct Slogan or Tagline Options */}
+            <div className="space-y-2.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                Three Slogan &amp; Tagline Options
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {brandVoice.taglines.slice(0, 3).map((tagline, idx) => (
+                  <div
+                    key={idx}
+                    data-testid={`brand-voice-tagline-${idx}`}
+                    className="p-3.5 rounded-xl bg-white border border-stone-200 flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <span className="text-[10px] font-mono font-bold text-stone-400">
+                        OPTION 0{idx + 1}
+                      </span>
+                      <p className="mt-1 text-sm font-bold text-slate-900 leading-snug">
+                        {tagline}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setBrandSlogan(tagline)}
+                      className="self-start text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                    >
+                      {brandSlogan === tagline ? 'Applied to Mockups ✓' : 'Apply to Mockups →'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
           </section>
         )}
 

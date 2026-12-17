@@ -120,6 +120,7 @@ interface FooterProps {
   onOpenSalaryTrends?: () => void;
   onOpenEmployerPortal?: () => void;
   onOpenBrandStudio?: () => void;
+  onOpenJobFeedImporter?: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
@@ -131,6 +132,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenSalaryTrends,
   onOpenEmployerPortal: _onOpenEmployerPortal,
   onOpenBrandStudio,
+  onOpenJobFeedImporter,
 }) => {
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterError, setNewsletterError] = useState<string | null>(null);
@@ -440,6 +442,22 @@ export const Footer: React.FC<FooterProps> = ({
                   className="text-stone-600 hover:text-stone-400 transition-colors cursor-pointer text-[10px] font-normal tracking-tight"
                 >
                   Admin Console
+                </a>
+              </>
+            )}
+            {onOpenJobFeedImporter && (
+              <>
+                <span className="text-stone-700">·</span>
+                <a
+                  href="/jobfeed"
+                  data-testid="footer-jobfeed-importer-link"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenJobFeedImporter();
+                  }}
+                  className="text-stone-400 hover:text-white transition-colors cursor-pointer text-[11px] font-medium"
+                >
+                  JobFeed Importer
                 </a>
               </>
             )}

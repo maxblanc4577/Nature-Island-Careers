@@ -334,5 +334,399 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/users/$(userId));
       }
     }
+
+    // JobFeed Importer Admin Gate (verified Google user matching configured admin email or admins registry)
+    function isJobFeedAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'info@natureislecareers.com' ||
+        request.auth.token.email == 'maxblanc4577@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint for JobFeedJob (/jobfeedJobs/{jobId})
+    function isValidJobFeedJob(data) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'company',
+          'applyUrl',
+          'source',
+          'sourceJobId',
+          'status',
+          'flagged',
+          'adminUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'title',
+          'company',
+          'companyLogoUrl',
+          'location',
+          'country',
+          'workMode',
+          'level',
+          'field',
+          'salaryMin',
+          'salaryMax',
+          'salaryCurrency',
+          'description',
+          'summary',
+          'applyUrl',
+          'source',
+          'sourceId',
+          'sourceJobId',
+          'attribution',
+          'postedAt',
+          'importedAt',
+          'expiresAt',
+          'expiredAt',
+          'status',
+          'visaSponsorship',
+          'flagged',
+          'flagReason',
+          'dedupeHash',
+          'aiCleaned',
+          'adminUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.adminUid is string
+        && data.adminUid == request.auth.uid
+        && isValidId(data.adminUid)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+        && data.company is string && data.company.size() >= 1 && data.company.size() <= 160
+        && (!('companyLogoUrl' in data) || (data.companyLogoUrl is string && data.companyLogoUrl.size() <= 1000))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 160))
+        && (!('country' in data) || (data.country is string && data.country.size() <= 100))
+        && (!('workMode' in data) || (data.workMode is string && (data.workMode == 'remote' || data.workMode == 'hybrid' || data.workMode == 'on-site' || data.workMode == '')))
+        && (!('level' in data) || (data.level is string && (data.level == 'Internship' || data.level == 'Entry level' || data.level == 'Mid' || data.level == 'Senior' || data.level == 'Lead' || data.level == '')))
+        && (!('field' in data) || (data.field is string && data.field.size() <= 120))
+        && (!('salaryMin' in data) || data.salaryMin == null || (data.salaryMin is number && data.salaryMin >= 0))
+        && (!('salaryMax' in data) || data.salaryMax == null || (data.salaryMax is number && data.salaryMax >= 0))
+        && (!('salaryCurrency' in data) || (data.salaryCurrency is string && data.salaryCurrency.size() <= 16))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 25000))
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 1500))
+        && data.applyUrl is string && data.applyUrl.size() >= 1 && data.applyUrl.size() <= 1000
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 120
+        && (!('sourceId' in data) || (data.sourceId is string && data.sourceId.size() <= 128))
+        && data.sourceJobId is string && data.sourceJobId.size() >= 1 && data.sourceJobId.size() <= 200
+        && (!('attribution' in data) || (data.attribution is string && data.attribution.size() <= 500))
+        && (!('postedAt' in data) || (data.postedAt is string && data.postedAt.size() <= 64))
+        && (!('importedAt' in data) || (data.importedAt is string && data.importedAt.size() <= 64))
+        && (!('expiresAt' in data) || (data.expiresAt is string && data.expiresAt.size() <= 64))
+        && (!('expiredAt' in data) || (data.expiredAt is string && data.expiredAt.size() <= 64))
+        && data.status is string && (data.status == 'active' || data.status == 'expired' || data.status == 'hidden')
+        && (!('visaSponsorship' in data) || data.visaSponsorship == null || data.visaSponsorship is bool)
+        && data.flagged is bool
+        && (!('flagReason' in data) || (data.flagReason is string && data.flagReason.size() <= 300))
+        && (!('dedupeHash' in data) || (data.dedupeHash is string && data.dedupeHash.size() <= 128))
+        && (!('aiCleaned' in data) || data.aiCleaned is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for JobFeedSource (/jobfeedSources/{sourceId})
+    function isValidJobFeedSource(data) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'type',
+          'enabled',
+          'termsUrl',
+          'attributionText',
+          'adminUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'type',
+          'enabled',
+          'companyOrToken',
+          'feedUrl',
+          'country',
+          'termsUrl',
+          'attributionText',
+          'permissionGranted',
+          'permissionGrantedBy',
+          'permissionGrantedDate',
+          'lastRunAt',
+          'lastRunStatus',
+          'lastError',
+          'jobCount',
+          'adminUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.adminUid is string
+        && data.adminUid == request.auth.uid
+        && isValidId(data.adminUid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.type is string && (
+          data.type == 'greenhouse' || data.type == 'lever' || data.type == 'ashby' ||
+          data.type == 'adzuna' || data.type == 'usajobs' || data.type == 'remotive' ||
+          data.type == 'rss' || data.type == 'json' || data.type == 'csv' ||
+          data.type == 'permissioned' || data.type == 'manual'
+        )
+        && data.enabled is bool
+        && (!('companyOrToken' in data) || (data.companyOrToken is string && data.companyOrToken.size() <= 200))
+        && (!('feedUrl' in data) || (data.feedUrl is string && data.feedUrl.size() <= 1000))
+        && (!('country' in data) || (data.country is string && data.country.size() <= 100))
+        && data.termsUrl is string && data.termsUrl.size() <= 1000
+        && data.attributionText is string && data.attributionText.size() <= 500
+        && (!('permissionGranted' in data) || data.permissionGranted is bool)
+        && (!('permissionGrantedBy' in data) || (data.permissionGrantedBy is string && data.permissionGrantedBy.size() <= 160))
+        && (!('permissionGrantedDate' in data) || (data.permissionGrantedDate is string && data.permissionGrantedDate.size() <= 64))
+        && (!('lastRunAt' in data) || (data.lastRunAt is string && data.lastRunAt.size() <= 64))
+        && (!('lastRunStatus' in data) || (data.lastRunStatus is string && data.lastRunStatus.size() <= 32))
+        && (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 500))
+        && (!('jobCount' in data) || (data.jobCount is number && data.jobCount >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for JobFeedImportLog (/jobfeedLogs/{logId})
+    function isValidJobFeedImportLog(data) {
+      return data.keys().hasAll([
+          'id',
+          'sourceId',
+          'sourceName',
+          'status',
+          'jobsFound',
+          'newCount',
+          'updatedCount',
+          'expiredCount',
+          'adminUid',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'sourceId',
+          'sourceName',
+          'sourceType',
+          'startedAt',
+          'finishedAt',
+          'status',
+          'jobsFound',
+          'newCount',
+          'updatedCount',
+          'expiredCount',
+          'flaggedCount',
+          'errors',
+          'retriedFromLogId',
+          'adminUid',
+          'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.adminUid is string
+        && data.adminUid == request.auth.uid
+        && isValidId(data.adminUid)
+        && data.sourceId is string && data.sourceId.size() >= 1 && data.sourceId.size() <= 128
+        && data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 140
+        && (!('sourceType' in data) || (data.sourceType is string && data.sourceType.size() <= 32))
+        && (!('startedAt' in data) || (data.startedAt is string && data.startedAt.size() <= 64))
+        && (!('finishedAt' in data) || (data.finishedAt is string && data.finishedAt.size() <= 64))
+        && data.status is string && (data.status == 'success' || data.status == 'partial' || data.status == 'error')
+        && data.jobsFound is number && data.jobsFound >= 0
+        && data.newCount is number && data.newCount >= 0
+        && data.updatedCount is number && data.updatedCount >= 0
+        && data.expiredCount is number && data.expiredCount >= 0
+        && (!('flaggedCount' in data) || (data.flaggedCount is number && data.flaggedCount >= 0))
+        && (!('errors' in data) || (
+          data.errors is list
+          && data.errors.size() <= 20
+          && (data.errors.size() == 0 || (data.errors[0] is string && data.errors[0].size() <= 500))
+        ))
+        && (!('retriedFromLogId' in data) || (data.retriedFromLogId is string && data.retriedFromLogId.size() <= 128))
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint for JobFeedSettings (/jobfeedSettings/{settingId})
+    function isValidJobFeedSettings(data) {
+      return data.keys().hasAll([
+          'id',
+          'themeMode',
+          'brandThemePreset',
+          'scheduleEnabled',
+          'aiCleanupEnabled',
+          'adminUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'themeMode',
+          'brandThemePreset',
+          'primaryColorHex',
+          'surfaceTintHex',
+          'siteName',
+          'scheduleEnabled',
+          'scheduleCadence',
+          'aiCleanupEnabled',
+          'lastScheduledRunAt',
+          'adminUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.adminUid is string
+        && data.adminUid == request.auth.uid
+        && isValidId(data.adminUid)
+        && data.themeMode is string && (data.themeMode == 'light' || data.themeMode == 'dark')
+        && data.brandThemePreset is string && data.brandThemePreset.size() >= 1 && data.brandThemePreset.size() <= 64
+        && (!('primaryColorHex' in data) || (data.primaryColorHex is string && data.primaryColorHex.size() <= 16))
+        && (!('surfaceTintHex' in data) || (data.surfaceTintHex is string && data.surfaceTintHex.size() <= 16))
+        && (!('siteName' in data) || (data.siteName is string && data.siteName.size() <= 140))
+        && data.scheduleEnabled is bool
+        && (!('scheduleCadence' in data) || (data.scheduleCadence is string && (data.scheduleCadence == 'daily' || data.scheduleCadence == '12h' || data.scheduleCadence == 'manual')))
+        && data.aiCleanupEnabled is bool
+        && (!('lastScheduledRunAt' in data) || (data.lastScheduledRunAt is string && data.lastScheduledRunAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /jobfeedJobs/{jobId} {
+      allow get: if isValidId(jobId) && (
+        isJobFeedAdmin() ||
+        (resource.data.status == 'active' && resource.data.flagged == false)
+      );
+      allow list: if isJobFeedAdmin() || (
+        resource.data.status == 'active' && resource.data.flagged == false
+      );
+
+      allow create: if isJobFeedAdmin()
+        && isValidId(jobId)
+        && isValidJobFeedJob(incoming())
+        && incoming().id == jobId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isJobFeedAdmin()
+        && isValidId(jobId)
+        && isValidJobFeedJob(incoming())
+        && incoming().id == existing().id
+        && incoming().adminUid == existing().adminUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'company',
+          'companyLogoUrl',
+          'location',
+          'country',
+          'workMode',
+          'level',
+          'field',
+          'salaryMin',
+          'salaryMax',
+          'salaryCurrency',
+          'description',
+          'summary',
+          'applyUrl',
+          'status',
+          'visaSponsorship',
+          'flagged',
+          'flagReason',
+          'aiCleaned',
+          'expiredAt',
+          'expiresAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if isJobFeedAdmin() && isValidId(jobId);
+    }
+
+    match /jobfeedSources/{sourceId} {
+      allow get: if isJobFeedAdmin() && isValidId(sourceId);
+      allow list: if isJobFeedAdmin() && resource.data.adminUid == request.auth.uid;
+
+      allow create: if isJobFeedAdmin()
+        && isValidId(sourceId)
+        && isValidJobFeedSource(incoming())
+        && incoming().id == sourceId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isJobFeedAdmin()
+        && isValidId(sourceId)
+        && isValidJobFeedSource(incoming())
+        && incoming().id == existing().id
+        && incoming().adminUid == existing().adminUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'enabled',
+          'companyOrToken',
+          'feedUrl',
+          'country',
+          'termsUrl',
+          'attributionText',
+          'permissionGranted',
+          'permissionGrantedBy',
+          'permissionGrantedDate',
+          'lastRunAt',
+          'lastRunStatus',
+          'lastError',
+          'jobCount',
+          'updatedAt'
+        ]);
+
+      allow delete: if isJobFeedAdmin() && isValidId(sourceId);
+    }
+
+    match /jobfeedLogs/{logId} {
+      allow get: if isJobFeedAdmin() && isValidId(logId);
+      allow list: if isJobFeedAdmin() && resource.data.adminUid == request.auth.uid;
+
+      allow create: if isJobFeedAdmin()
+        && isValidId(logId)
+        && isValidJobFeedImportLog(incoming())
+        && incoming().id == logId
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isJobFeedAdmin() && isValidId(logId);
+    }
+
+    match /jobfeedSettings/{settingId} {
+      allow get: if isJobFeedAdmin() && isValidId(settingId);
+      allow list: if isJobFeedAdmin() && resource.data.adminUid == request.auth.uid;
+
+      allow create: if isJobFeedAdmin()
+        && isValidId(settingId)
+        && isValidJobFeedSettings(incoming())
+        && incoming().id == settingId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isJobFeedAdmin()
+        && isValidId(settingId)
+        && isValidJobFeedSettings(incoming())
+        && incoming().id == existing().id
+        && incoming().adminUid == existing().adminUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'themeMode',
+          'brandThemePreset',
+          'primaryColorHex',
+          'surfaceTintHex',
+          'siteName',
+          'scheduleEnabled',
+          'scheduleCadence',
+          'aiCleanupEnabled',
+          'lastScheduledRunAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if isJobFeedAdmin() && isValidId(settingId);
+    }
   }
 }

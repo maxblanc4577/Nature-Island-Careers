@@ -56,6 +56,7 @@ interface HeaderProps {
   onOpenRemoteModal: () => void;
   onOpenAdminPortal?: () => void;
   onOpenBrandStudio?: () => void;
+  onOpenJobFeedImporter?: () => void;
   onOpenShortcutsModal?: () => void;
   searchQuery?: string;
   onSelectSearchQuery?: (query: string) => void;
@@ -79,6 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenRemoteModal,
   onOpenAdminPortal,
   onOpenBrandStudio,
+  onOpenJobFeedImporter,
   onOpenShortcutsModal,
   searchQuery = '',
   onSelectSearchQuery,
@@ -220,6 +222,21 @@ export const Header: React.FC<HeaderProps> = ({
               <Palette className="w-3.5 h-3.5" />
               <span>Brand Studio & Mockups</span>
             </button>
+            {onOpenJobFeedImporter && (
+              <>
+                <span className="text-emerald-800 hidden sm:inline">|</span>
+                <button
+                  type="button"
+                  data-testid="header-jobfeed-importer-btn"
+                  onClick={onOpenJobFeedImporter}
+                  className="hidden sm:flex text-sky-300 hover:text-sky-200 items-center gap-1 transition-colors cursor-pointer text-[11px] font-semibold"
+                  title="Open JobFeed Importer Console"
+                >
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>JobFeed Importer</span>
+                </button>
+              </>
+            )}
             {onOpenShortcutsModal && (
               <>
                 <span className="text-emerald-800 hidden lg:inline">|</span>

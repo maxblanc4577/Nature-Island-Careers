@@ -33,6 +33,7 @@ import { Footer } from './components/Footer';
 import { EmailAlertToast } from './components/EmailAlertToast';
 import { MobilePlatformViews, PlatformViewMode } from './components/MobilePlatformViews';
 import { BrandIdentityGenerator } from './components/BrandIdentityGenerator';
+import { JobFeedImporterApp } from './components/jobfeed/JobFeedImporterApp';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import {
   useGlobalKeyboardShortcuts,
@@ -401,6 +402,39 @@ function DominicaJobBoardContent() {
     );
   }
 
+  // Standalone JobFeed Importer Console (/jobfeed or /importer)
+  if (
+    currentPath === '/jobfeed' ||
+    currentPath.startsWith('/jobfeed/') ||
+    currentPath === '/importer' ||
+    currentPath.startsWith('/importer/')
+  ) {
+    return (
+      <>
+        <Helmet>
+          <title>JobFeed Importer | Job Ingestion &amp; Export API</title>
+          <meta name="robots" content="noindex, nofollow" />
+        </Helmet>
+        <JobFeedImporterApp
+          onReturnMainSite={() => navigateToPath('/')}
+          onOpenAdminLoginModal={() => setIsAdminLoginOpen(true)}
+        />
+        <AdminLoginModal
+          isOpen={isAdminLoginOpen}
+          initialMode={adminLoginInitialMode}
+          onClose={() => {
+            setIsAdminLoginOpen(false);
+            setAdminLoginInitialMode('login');
+          }}
+          onSuccess={() => {
+            setIsAdminLoginOpen(false);
+            setAdminLoginInitialMode('login');
+          }}
+        />
+      </>
+    );
+  }
+
   // Dedicated Standalone Admin Login Gateway (/admin-login) completely isolated from public layout
   if (currentPath === '/admin-login' || currentPath.startsWith('/admin-login/')) {
     return (
@@ -483,6 +517,7 @@ function DominicaJobBoardContent() {
           setActiveTab('brand');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        onOpenJobFeedImporter={() => navigateToPath('/jobfeed')}
         onOpenShortcutsModal={() => setIsShortcutsModalOpen(true)}
         searchQuery={searchQuery}
         onSelectSearchQuery={(query) => {
@@ -881,6 +916,7 @@ function DominicaJobBoardContent() {
           setActiveTab('brand');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        onOpenJobFeedImporter={() => navigateToPath('/jobfeed')}
       />
 
       {/* Floating Simulated Email Alert Toast */}

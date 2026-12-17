@@ -278,6 +278,236 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "JobFeedJob": {
+      "title": "JobFeedJob",
+      "description": "Normalized job listing imported and sanitized by JobFeed Importer.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique job record ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Job title.",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "company": {
+          "type": "string",
+          "description": "Employer company name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "location": {
+          "type": "string",
+          "description": "City, parish, or region location.",
+          "maxLength": 160
+        },
+        "country": {
+          "type": "string",
+          "description": "Country name or code.",
+          "maxLength": 100
+        },
+        "workMode": {
+          "type": "string",
+          "enum": ["remote", "hybrid", "on-site", ""]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["Internship", "Entry level", "Mid", "Senior", "Lead", ""]
+        },
+        "field": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 25000
+        },
+        "applyUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sourceJobId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "expired", "hidden"]
+        },
+        "flagged": {
+          "type": "boolean"
+        },
+        "adminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "company", "applyUrl", "source", "sourceJobId", "status", "flagged", "adminUid", "createdAt", "updatedAt"]
+    },
+    "JobFeedSource": {
+      "title": "JobFeedSource",
+      "description": "Configured external job board, licensed API, or permissioned feed adapter.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "type": {
+          "type": "string",
+          "enum": ["greenhouse", "lever", "ashby", "adzuna", "usajobs", "remotive", "rss", "json", "csv", "permissioned", "manual"]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "termsUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "attributionText": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "adminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "type", "enabled", "termsUrl", "attributionText", "adminUid", "createdAt", "updatedAt"]
+    },
+    "JobFeedImportLog": {
+      "title": "JobFeedImportLog",
+      "description": "Execution log record for a JobFeed Importer run.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sourceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "partial", "error"]
+        },
+        "jobsFound": {
+          "type": "number"
+        },
+        "newCount": {
+          "type": "number"
+        },
+        "updatedCount": {
+          "type": "number"
+        },
+        "expiredCount": {
+          "type": "number"
+        },
+        "errors": {
+          "type": "array",
+          "maxLength": 20
+        },
+        "adminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "sourceId", "sourceName", "status", "jobsFound", "newCount", "updatedCount", "expiredCount", "adminUid", "createdAt"]
+    },
+    "JobFeedSettings": {
+      "title": "JobFeedSettings",
+      "description": "Brand theme, dark mode, and scheduler settings for JobFeed Importer.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "brandThemePreset": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scheduleEnabled": {
+          "type": "boolean"
+        },
+        "aiCleanupEnabled": {
+          "type": "boolean"
+        },
+        "adminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "themeMode", "brandThemePreset", "scheduleEnabled", "aiCleanupEnabled", "adminUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -298,6 +528,30 @@
         "$ref": "#/entities/EmployerInvoice"
       },
       "description": "Stores employer membership invoices, payment statuses, and pending expiry dates isolated by account owner."
+    },
+    "/jobfeedJobs/{jobId}": {
+      "schema": {
+        "$ref": "#/entities/JobFeedJob"
+      },
+      "description": "Normalized job records published by JobFeed Importer; public read limited to active non-flagged listings."
+    },
+    "/jobfeedSources/{sourceId}": {
+      "schema": {
+        "$ref": "#/entities/JobFeedSource"
+      },
+      "description": "Configured external job sources and permission logs restricted strictly to verified JobFeed admins."
+    },
+    "/jobfeedLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/JobFeedImportLog"
+      },
+      "description": "Import run telemetry and error logs restricted strictly to verified JobFeed admins."
+    },
+    "/jobfeedSettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/JobFeedSettings"
+      },
+      "description": "JobFeed Importer workspace configuration restricted strictly to verified JobFeed admins."
     }
   }
 }
